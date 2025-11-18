@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Mini Amazon Clone — Clean UI</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --muted:#6b7280; --accent:#ff9900; --accent-2:#ff6f00; --glass: rgba(255,255,255,0.6);
+      --radius:12px; --shadow: 0 6px 18px rgba(12,15,20,0.08);
+    }
+    [data-theme="dark"]{
+      --bg:#0b0c10; --card:#0f1115; --muted:#9ca3af; --accent:#ffb74d; --accent-2:#ff8a00; --glass: rgba(255,255,255,0.03);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;color:#0f1724;background:linear-gradient(180deg,var(--bg),#ffffff);min-height:100vh}
+    header{display:flex;align-items:center;gap:16px;padding:18px 24px;background:var(--glass);backdrop-filter:blur(6px);position:sticky;top:0;z-index:40}
+    .logo{display:flex;align-items:center;gap:12px;font-weight:700}
+    .logo .mark{width:44px;height:44px;border-radius:8px;background:linear-gradient(135deg,var(--accent),var(--accent-2));display:flex;align-items:center;justify-content:center;color:white;font-weight:800}
+    .search{flex:1;display:flex;gap:8px}
+    .search input{flex:1;padding:12px 14px;border-radius:10px;border:1px solid rgba(0,0,0,0.06);outline:none}
+    .controls{display:flex;gap:8px;align-items:center}
+    button.icon-btn{padding:10px;border-radius:10px;border:0;background:transparent;cursor:pointer}
+    main{display:grid;grid-template-columns:300px 1fr;gap:20px;padding:24px;align-items:start}
+
+    /* sidebar filters */
+    .sidebar{background:var(--card);padding:18px;border-radius:var(--radius);box-shadow:var(--shadow)}
+    .section-title{font-size:14px;color:var(--muted);margin-bottom:8px}
+    .filter-item{margin:8px 0}
+    .price-range{display:flex;gap:8px}
+
+    /* product grid */
+    .products-wrap{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:16px}
+    .card{background:var(--card);border-radius:14px;padding:12px;box-shadow:var(--shadow);display:flex;flex-direction:column;gap:8px}
+    .thumb{width:100%;aspect-ratio:4/3;border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center}
+    .thumb img{width:100%;height:100%;object-fit:cover}
+    .title{font-weight:600;font-size:14px}
+    .price{font-weight:700;color:var(--accent)}
+    .meta{display:flex;justify-content:space-between;align-items:center}
+    .card .actions{display:flex;gap:8px}
+    .btn{padding:8px 10px;border-radius:10px;border:0;background:linear-gradient(90deg,var(--accent),var(--accent-2));color:white;cursor:pointer}
+    .ghost{background:transparent;border:1px solid rgba(0,0,0,0.06)}
+
+    /* cart sidebar */
+    .cart-drawer{position:fixed;right:20px;bottom:20px;width:360px;max-height:80vh;overflow:auto;border-radius:14px;padding:12px;background:var(--card);box-shadow:0 12px 40px rgba(12,15,20,0.15);z-index:60}
+    .cart-header{display:flex;justify-content:space-between;align-items:center}
+    .cart-item{display:flex;gap:10px;padding:10px 0;border-bottom:1px dashed rgba(0,0,0,0.04)}
+    .cart-item img{width:64px;height:64px;object-fit:cover;border-radius:6px}
+
+    /* quick view modal */
+    .modal{position:fixed;inset:0;display:none;align-items:center;justify-content:center;z-index:80}
+    .modal.show{display:flex}
+    .modal .panel{width:min(900px,calc(100% - 40px));background:var(--card);border-radius:14px;padding:18px;box-shadow:0 30px 60px rgba(2,6,23,0.5);display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    .modal .panel img{width:100%;height:100%;object-fit:cover;border-radius:10px}
+
+    /* utilities */
+    .muted{color:var(--muted);font-size:13px}
+    .flex{display:flex}
+    .gap{gap:8px}
+    footer{padding:24px;text-align:center;color:var(--muted)}
+
+    /* responsive */
+    @media (max-width:900px){main{grid-template-columns:1fr} .cart-drawer{width:92vw;right:4vw}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="logo">
+      <div class="mark">A</div>
+      <div>
+        <div style="font-size:14px">Amazin</div>
+        <div class="muted" style="font-size:12px;margin-top:2px">mini clone</div>
+      </div>
+    </div>
+    <div class="search">
+      <input id="searchInput" placeholder="Search products, brands and more..." />
+      <select id="sortSelect" style="border-radius:10px;padding:10px">
+        <option value="relevance">Sort: Relevance</option>
+        <option value="price-asc">Price: Low &uarr;</option>
+        <option value="price-desc">Price: High &darr;</option>
+      </select>
+    </div>
+    <div class="controls">
+      <button class="icon-btn" id="themeToggle" title="Toggle theme">🌓</button>
+      <button class="icon-btn" id="wishlistBtn" title="Wishlist">💖 <span id="wishlistCount">0</span></button>
+      <button class="icon-btn" id="cartBtn" title="Cart">🛒 <span id="cartCount">0</span></button>
+    </div>
+  </header>
+
+  <main>
+    <aside class="sidebar">
+      <div class="section-title">Refine</div>
+      <div class="filter-item">
+        <label class="muted">Price</label>
+        <div class="price-range" style="margin-top:8px"><input id="minPrice" type="number" placeholder="Min" style="width:80px;padding:8px;border-radius:8px"/><input id="maxPrice" type="number" placeholder="Max" style="width:80px;padding:8px;border-radius:8px"/><button id="applyPrice" class="btn">Apply</button></div>
+      </div>
+      <div class="filter-item">
+        <label class="muted">Category</label>
+        <div style="margin-top:8px">
+          <select id="categoryFilter" style="width:100%;padding:8px;border-radius:8px">
+            <option value="all">All</option>
+          </select>
+        </div>
+      </div>
+      <div class="filter-item">
+        <label class="muted">New feature: Persistent Wishlist</label>
+        <div class="muted" style="font-size:13px;margin-top:6px">Add items to your wishlist — it stays saved in your browser. Click the 💖 on a product to save.</div>
+      </div>
+    </aside>
+
+    <section>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div><strong id="resultsCount">0</strong> products</div>
+        <div class="muted">Tip: Click a product image for quick view</div>
+      </div>
+
+      <div class="products-wrap" id="products"></div>
+
+      <footer>Built with ♥ — demo mini Amazon clone • Wishlist persists using localStorage</footer>
+    </section>
+  </main>
+
+  <!-- Cart drawer (opens when clicking cart) -->
+  <div id="cartDrawer" class="cart-drawer" style="display:none">
+    <div class="cart-header">
+      <strong>Cart</strong>
+      <div><button id="clearCart" class="ghost">Clear</button> <button id="checkout" class="btn">Checkout</button></div>
+    </div>
+    <div id="cartItems" style="margin-top:12px"></div>
+  </div>
+
+  <!-- Quick view modal -->
+  <div id="modal" class="modal" aria-hidden="true">
+    <div class="panel">
+      <div>
+        <img id="modalImg" src="" alt="product" />
+      </div>
+      <div>
+        <h3 id="modalTitle"></h3>
+        <div class="muted" id="modalCategory"></div>
+        <div style="margin-top:8px;font-size:20px;font-weight:700;color:var(--accent)" id="modalPrice"></div>
+        <p id="modalDesc" class="muted" style="margin-top:12px"></p>
+        <div style="margin-top:18px" class="gap flex">
+          <button id="modalAddCart" class="btn">Add to cart</button>
+          <button id="modalWishlist" class="ghost">Add to wishlist</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Sample product data — in a real app this would come from an API
+    const productsData = [
+      {id:1,title:'Wireless Bluetooth Headphones',price:2499,cat:'Electronics',img:'https://picsum.photos/seed/p1/800/600',desc:'Comfortable, long battery life and noise isolation.'},
+      {id:2,title:'Smart LED Desk Lamp',price:1199,cat:'Home',img:'https://picsum.photos/seed/p2/800/600',desc:'Adjustable brightness and colour temperature.'},
+      {id:3,title:'Stainless Steel Water Bottle',price:799,cat:'Outdoors',img:'https://picsum.photos/seed/p3/800/600',desc:'Keeps drinks hot/cold for hours.'},
+      {id:4,title:'Ergonomic Office Chair',price:7499,cat:'Furniture',img:'https://picsum.photos/seed/p4/800/600',desc:'Lumbar support and breathable fabric.'},
+      {id:5,title:'Wireless Mouse',price:899,cat:'Electronics',img:'https://picsum.photos/seed/p5/800/600',desc:'Compact, precise and comfortable.'},
+      {id:6,title:'Yoga Mat',price:1299,cat:'Fitness',img:'https://picsum.photos/seed/p6/800/600',desc:'Non-slip with decent cushioning.'},
+      {id:7,title:'Noise Cancelling Earbuds',price:1999,cat:'Electronics',img:'https://picsum.photos/seed/p7/800/600',desc:'Tiny, powerful buds with great sound.'},
+      {id:8,title:'Classic Cotton Shirt',price:999,cat:'Fashion',img:'https://picsum.photos/seed/p8/800/600',desc:'Soft, breathable cotton shirt.'}
+    ];
+
+    // DOM refs
+    const productsEl = document.getElementById('products');
+    const searchInput = document.getElementById('searchInput');
+    const sortSelect = document.getElementById('sortSelect');
+    const cartBtn = document.getElementById('cartBtn');
+    const cartDrawer = document.getElementById('cartDrawer');
+    const cartItemsEl = document.getElementById('cartItems');
+    const cartCount = document.getElementById('cartCount');
+    const wishlistBtn = document.getElementById('wishlistBtn');
+    const wishlistCount = document.getElementById('wishlistCount');
+    const categoryFilter = document.getElementById('categoryFilter');
+    const resultsCount = document.getElementById('resultsCount');
+
+    // Modal refs
+    const modal = document.getElementById('modal');
+    const modalImg = document.getElementById('modalImg');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalPrice = document.getElementById('modalPrice');
+    const modalDesc = document.getElementById('modalDesc');
+    const modalCategory = document.getElementById('modalCategory');
+    const modalAddCart = document.getElementById('modalAddCart');
+    const modalWishlist = document.getElementById('modalWishlist');
+
+    // LocalStorage keys
+    const CART_KEY = 'mini_amazin_cart_v1';
+    const WISHLIST_KEY = 'mini_amazin_wishlist_v1';
+    const THEME_KEY = 'mini_amazin_theme_v1';
+
+    // state
+    let cart = JSON.parse(localStorage.getItem(CART_KEY) || '[]');
+    let wishlist = JSON.parse(localStorage.getItem(WISHLIST_KEY) || '[]');
+    let filtered = [...productsData];
+    let activeProduct = null;
+
+    // init categories
+    const cats = Array.from(new Set(productsData.map(p=>p.cat)));
+    cats.forEach(c=>{const opt=document.createElement('option');opt.value=c;opt.textContent=c;categoryFilter.appendChild(opt)});
+
+    // render products
+    function render(){
+      productsEl.innerHTML='';
+      const q = searchInput.value.trim().toLowerCase();
+      let list = productsData.filter(p=>{
+        const matchQ = p.title.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q);
+        const matchCat = (categoryFilter.value==='all') || p.cat===categoryFilter.value;
+        const min = Number(document.getElementById('minPrice').value || 0);
+        const max = Number(document.getElementById('maxPrice').value || 1e9);
+        const matchPrice = p.price>=min && p.price<=max;
+        return matchQ && matchCat && matchPrice;
+      });
+
+      // sort
+      if(sortSelect.value==='price-asc') list.sort((a,b)=>a.price-b.price);
+      if(sortSelect.value==='price-desc') list.sort((a,b)=>b.price-a.price);
+
+      resultsCount.textContent = list.length;
+
+      list.forEach(p=>{
+        const card = document.createElement('div'); card.className='card';
+        card.innerHTML = `
+          <div class="thumb"><img src="${p.img}" alt="${p.title}" data-id="${p.id}" class="prod-img"/></div>
+          <div>
+            <div class="title">${p.title}</div>
+            <div class="muted">${p.cat}</div>
+          </div>
+          <div class="meta">
+            <div class="price">₹${p.price}</div>
+            <div class="actions">
+              <button class="ghost" data-wish="${p.id}">💖</button>
+              <button class="btn" data-cart="${p.id}">Add</button>
+            </div>
+          </div>
+        `;
+        productsEl.appendChild(card);
+      });
+
+      // attach listeners
+      document.querySelectorAll('[data-cart]').forEach(btn=>btn.onclick=e=>{
+        const id = Number(e.currentTarget.getAttribute('data-cart'));
+        addToCart(id);
+      });
+      document.querySelectorAll('[data-wish]').forEach(btn=>btn.onclick=e=>{
+        const id = Number(e.currentTarget.getAttribute('data-wish'));
+        toggleWishlist(id);
+      });
+      document.querySelectorAll('.prod-img').forEach(img=>img.onclick=e=>{
+        const id = Number(e.currentTarget.getAttribute('data-id'));
+        openQuickView(id);
+      });
+
+      updateCounts();
+    }
+
+    function addToCart(id, qty=1){
+      const exists = cart.find(i=>i.id===id);
+      if(exists) exists.qty += qty; else cart.push({id,qty});
+      persistCart();
+      updateCounts();
+      renderCart();
+    }
+
+    function persistCart(){localStorage.setItem(CART_KEY,JSON.stringify(cart))}
+    function persistWishlist(){localStorage.setItem(WISHLIST_KEY,JSON.stringify(wishlist))}
+
+    function renderCart(){
+      cartItemsEl.innerHTML='';
+      if(cart.length===0){cartItemsEl.innerHTML='<div class="muted">Your cart is empty</div>';return}
+      cart.forEach(ci=>{
+        const p = productsData.find(x=>x.id===ci.id);
+        const el = document.createElement('div'); el.className='cart-item';
+        el.innerHTML = `
+          <img src="${p.img}" alt="${p.title}" />
+          <div style="flex:1">
+            <div style="font-weight:600">${p.title}</div>
+            <div class="muted">₹${p.price} × ${ci.qty} = ₹${p.price*ci.qty}</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px;align-items:flex-end">
+            <button class="ghost" data-dec="${p.id}">-</button>
+            <button class="ghost" data-inc="${p.id}">+</button>
+            <button class="ghost" data-rem="${p.id}">Remove</button>
+          </div>
+        `;
+        cartItemsEl.appendChild(el);
+      });
+      // cart actions
+      cartItemsEl.querySelectorAll('[data-inc]').forEach(b=>b.onclick=e=>{const id=Number(e.currentTarget.getAttribute('data-inc')); addToCart(id,1)});
+      cartItemsEl.querySelectorAll('[data-dec]').forEach(b=>b.onclick=e=>{const id=Number(e.currentTarget.getAttribute('data-dec')); const item=cart.find(x=>x.id===id); if(item){item.qty--; if(item.qty<=0) cart=cart.filter(x=>x.id!==id); persistCart(); renderCart(); updateCounts();}});
+      cartItemsEl.querySelectorAll('[data-rem]').forEach(b=>b.onclick=e=>{const id=Number(e.currentTarget.getAttribute('data-rem')); cart=cart.filter(x=>x.id!==id); persistCart(); renderCart(); updateCounts();});
+    }
+
+    function updateCounts(){
+      const totalQty = cart.reduce((s,i)=>s+i.qty,0);
+      cartCount.textContent = totalQty;
+      const wishQty = wishlist.length;
+      wishlistCount.textContent = wishQty;
+    }
+
+    document.getElementById('cartBtn').onclick = ()=>{
+      cartDrawer.style.display = cartDrawer.style.display==='none'?'block':'none'; renderCart();
+    }
+    document.getElementById('clearCart').onclick = ()=>{cart=[];persistCart();renderCart();updateCounts();}
+    document.getElementById('checkout').onclick = ()=>{alert('Checkout demo — integrate a payments API here');}
+
+    // wishlist functions (new feature: persistent wishlist)
+    function toggleWishlist(id){
+      if(wishlist.includes(id)) wishlist = wishlist.filter(x=>x!==id); else wishlist.push(id);
+      persistWishlist(); updateCounts();
+      // small visual feedback
+      alert(wishlist.includes(id)?'Added to wishlist':'Removed from wishlist');
+    }
+
+    // quick view modal
+    function openQuickView(id){
+      const p = productsData.find(x=>x.id===id); activeProduct = p;
+      modalImg.src = p.img; modalTitle.textContent = p.title; modalPrice.textContent = '₹'+p.price; modalDesc.textContent = p.desc; modalCategory.textContent = p.cat;
+      modal.classList.add('show'); modal.setAttribute('aria-hidden','false');
+    }
+    modal.onclick = (e)=>{ if(e.target===modal) {modal.classList.remove('show'); modal.setAttribute('aria-hidden','true');}}
+    modalAddCart.onclick = ()=>{ if(activeProduct) addToCart(activeProduct.id); modal.classList.remove('show'); }
+    modalWishlist.onclick = ()=>{ if(activeProduct) toggleWishlist(activeProduct.id); }
+
+    // search & sort
+    searchInput.oninput = ()=>render(); sortSelect.onchange = ()=>render(); categoryFilter.onchange = ()=>render(); document.getElementById('applyPrice').onclick = ()=>render();
+
+    // theme
+    const themeToggle = document.getElementById('themeToggle');
+    function applyTheme(){ const t = localStorage.getItem(THEME_KEY)||'light'; if(t==='dark') document.documentElement.setAttribute('data-theme','dark'); else document.documentElement.removeAttribute('data-theme'); }
+    themeToggle.onclick = ()=>{ const cur = localStorage.getItem(THEME_KEY)||'light'; localStorage.setItem(THEME_KEY,cur==='dark'?'light':'dark'); applyTheme(); }
+    applyTheme();
+
+    // initial load
+    function init(){ render(); renderCart(); updateCounts(); }
+    init();
+
+    // small accessibility: close modal with Esc
+    window.addEventListener('keydown',e=>{ if(e.key==='Escape'){ modal.classList.remove('show'); cartDrawer.style.display='none'; }});
+
+  </script>
+</body>
+</html>
